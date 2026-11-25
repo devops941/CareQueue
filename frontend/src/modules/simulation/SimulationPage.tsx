@@ -8,7 +8,8 @@ import { KPICard } from '@/components/ui/KPICard'
 import { Modal } from '@/components/ui/Modal'
 import {
   FlaskConical, Play, Sparkles, Sliders, Users, Clock,
-  TrendingDown, CheckCircle2, AlertTriangle, ArrowRight, RefreshCw, BarChart2
+  TrendingDown, CheckCircle2, AlertTriangle, ArrowRight, RefreshCw, BarChart2,
+  Trash2, Plus
 } from 'lucide-react'
 
 export default function SimulationPage() {
@@ -19,6 +20,15 @@ export default function SimulationPage() {
   const [selectedConfigId, setSelectedConfigId] = useState<string | null>(null)
   const [showForm, setShowForm] = useState(false)
 
+  // Dynamic departments from backend
+  const { data: departments = [] } = useQuery({
+    queryKey: ['departments', clinicId],
+    queryFn: async () => (await apiClient.get(`/clinics/${clinicId}/departments`)).data,
+    enabled: !!clinicId,
+  })
+
+  const primaryDeptName = departments[0]?.name || 'General Medicine'
+
   const [form, setForm] = useState({
     name: 'Standard OPD Morning Shift',
     description: 'Evaluates baseline doctor staffing vs anticipated arrival rush',
@@ -27,7 +37,7 @@ export default function SimulationPage() {
     base_seed: 42,
     departments: [
       {
-        department_id: 'General Medicine',
+        department_id: primaryDeptName,
         num_servers: 2,
         arrival_distribution: 'exponential',
         arrival_params: { rate: 0.6 },
@@ -73,7 +83,34 @@ export default function SimulationPage() {
     },
   })
 
+  const deleteConfigMutation = useMutation({
+    mutationFn: (configId: string) => apiClient.delete(`/clinics/${clinicId}/simulation/configs/${configId}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['sim-configs'] })
+      qc.invalidateQueries({ queryKey: ['sim-results'] })
+      setActiveResult(null)
+      setSelectedConfigId(null)
+    },
+  })
+
+  const deleteResultMutation = useMutation({
+    mutationFn: (resultId: string) => apiClient.delete(`/clinics/${clinicId}/simulation/results/${resultId}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['sim-results'] })
+      setActiveResult(null)
+    },
+  })
+
+  const clearResultsMutation = useMutation({
+    mutationFn: () => apiClient.delete(`/clinics/${clinicId}/simulation/results`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['sim-results'] })
+      setActiveResult(null)
+    },
+  })
+
   const applyPreset = (presetName: string) => {
+    const dept = primaryDeptName
     if (presetName === 'peak') {
       setForm({
         name: 'Monday Morning Peak Surge',
@@ -82,7 +119,7 @@ export default function SimulationPage() {
         num_replications: 15,
         base_seed: 101,
         departments: [{
-          department_id: 'OPD Surge',
+          department_id: dept,
           num_servers: 2,
           arrival_distribution: 'exponential',
           arrival_params: { rate: 1.1 },
@@ -98,7 +135,7 @@ export default function SimulationPage() {
         num_replications: 10,
         base_seed: 202,
         departments: [{
-          department_id: 'Expanded OPD',
+          department_id: dept,
           num_servers: 3,
           arrival_distribution: 'exponential',
           arrival_params: { rate: 0.8 },
@@ -114,7 +151,7 @@ export default function SimulationPage() {
         num_replications: 10,
         base_seed: 42,
         departments: [{
-          department_id: 'General Medicine',
+          department_id: dept,
           num_servers: 2,
           arrival_distribution: 'exponential',
           arrival_params: { rate: 0.5 },
@@ -142,7 +179,7 @@ export default function SimulationPage() {
         num_replications: 10,
         base_seed: 42,
         departments: [{
-          department_id: 'General Medicine',
+          department_id: primaryDeptName,
           num_servers: 2,
           arrival_distribution: 'exponential',
           arrival_params: { rate: 0.5 },
@@ -159,6 +196,17 @@ export default function SimulationPage() {
     : null
 
   const currentResult = activeResult || resultForSelected || (results.length > 0 ? results[0] : null)
+
+  // Distinct scenarios for comparison matrix (takes the latest run for each distinct configuration)
+  const distinctScenarioResults = Object.values(
+    results.reduce((acc: any, r: any) => {
+      const key = r.config_id || r.assumptions?.name || r.id
+      if (!acc[key] || new Date(r.computed_at || 0) > new Date(acc[key].computed_at || 0)) {
+        acc[key] = r
+      }
+      return acc
+    }, {})
+  )
 
   return (
     <div className="w-full space-y-6 pb-12">
@@ -284,7 +332,7 @@ export default function SimulationPage() {
               <div key={i} className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div>
                   <label className="text-[11px] font-semibold text-slate-500">Department</label>
-                  <input
+                  <select
                     value={dept.department_id}
                     onChange={e => {
                       const d = [...form.departments]
@@ -292,7 +340,15 @@ export default function SimulationPage() {
                       setForm(f => ({ ...f, departments: d }))
                     }}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white"
-                  />
+                  >
+                    {departments.length > 0 ? (
+                      departments.map((dep: any) => (
+                        <option key={dep.id || dep.name} value={dep.name}>{dep.name}</option>
+                      ))
+                    ) : (
+                      <option value="General Medicine">General Medicine</option>
+                    )}
+                  </select>
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-slate-500">Doctors on Duty (Servers)</label>
@@ -385,19 +441,33 @@ export default function SimulationPage() {
                           {c.simulation_hours}h duration • {c.num_replications} reps • {c.departments?.[0]?.num_servers || 1} doctor(s)
                         </p>
                       </div>
-                      <Button
-                        size="sm"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          setSelectedConfigId(c.id)
-                          runMutation.mutate(c.id)
-                        }}
-                        loading={runMutation.isPending && selectedConfigId === c.id}
-                        className="shrink-0"
-                        title="Execute SimPy Stochastic Run"
-                      >
-                        <Play className="w-3.5 h-3.5 fill-white" />
-                      </Button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Button
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setSelectedConfigId(c.id)
+                            runMutation.mutate(c.id)
+                          }}
+                          loading={runMutation.isPending && selectedConfigId === c.id}
+                          className="shrink-0"
+                          title="Execute SimPy Stochastic Run"
+                        >
+                          <Play className="w-3.5 h-3.5 fill-white" />
+                        </Button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            if (window.confirm(`Delete scenario "${c.name}" and all its simulation results?`)) {
+                              deleteConfigMutation.mutate(c.id)
+                            }
+                          }}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                          title="Delete scenario"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
                   )
                 })}
@@ -501,11 +571,25 @@ export default function SimulationPage() {
                 </div>
               </Card>
 
-              {/* Multi-Scenario Benchmarking Table (when >= 2 results exist) */}
-              {results.length >= 2 && (
+              {/* Multi-Scenario Benchmarking Table (distinct scenarios) */}
+              {distinctScenarioResults.length > 0 && (
                 <Card
                   title="Scenario Comparison & ROI Matrix"
                   subtitle="Benchmark queue waiting reduction across different doctor scheduling models"
+                  headerAction={
+                    <button
+                      onClick={() => {
+                        if (window.confirm('Clear all simulation run history?')) {
+                          clearResultsMutation.mutate()
+                        }
+                      }}
+                      className="text-xs font-semibold text-rose-600 hover:text-rose-700 flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-rose-200 hover:bg-rose-50 transition-colors"
+                      title="Clear all past simulation runs"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Clear Results</span>
+                    </button>
+                  }
                 >
                   <div className="overflow-x-auto">
                     <table className="w-full text-xs">
@@ -517,12 +601,13 @@ export default function SimulationPage() {
                           <th className="py-2.5 px-3 text-right">95% Conf. Interval</th>
                           <th className="py-2.5 px-3 text-right">Throughput</th>
                           <th className="py-2.5 px-3 text-center">Outcome</th>
+                          <th className="py-2.5 px-3 text-right">Action</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {results.map((r: any) => {
+                        {distinctScenarioResults.map((r: any) => {
                           const wait = r.overall?.mean_queue_wait ?? 0
-                          const minWait = Math.min(...results.map((x: any) => x.overall?.mean_queue_wait ?? 999))
+                          const minWait = Math.min(...distinctScenarioResults.map((x: any) => x.overall?.mean_queue_wait ?? 999))
                           const isWinner = wait === minWait && wait > 0
                           const docCount = r.assumptions?.departments?.[0]?.num_servers || 1
                           return (
@@ -556,6 +641,19 @@ export default function SimulationPage() {
                                   <Badge variant="neutral" className="text-[10px] py-0 px-2">Baseline</Badge>
                                 )}
                               </td>
+                              <td className="py-2.5 px-3 text-right" onClick={(e) => e.stopPropagation()}>
+                                <button
+                                  onClick={() => {
+                                    if (window.confirm('Delete this simulation run result?')) {
+                                      deleteResultMutation.mutate(r.id)
+                                    }
+                                  }}
+                                  className="text-slate-400 hover:text-rose-600 p-1 rounded hover:bg-rose-50 transition-colors"
+                                  title="Delete result"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </td>
                             </tr>
                           )
                         })}
@@ -572,10 +670,11 @@ export default function SimulationPage() {
               <p className="text-sm text-slate-500 mt-1 max-w-sm mx-auto">
                 Choose a clinical preset above or click any saved scenario to simulate patient arrivals and inspect projected queue times.
               </p>
-              <div className="mt-5">
+              <div className="mt-5 flex justify-center">
                 <Button
                   onClick={launchBaseline}
                   loading={runMutation.isPending || createMutation.isPending}
+                  className="inline-flex items-center gap-1.5 shadow-sm"
                 >
                   <Play className="w-4 h-4 fill-white" />
                   <span>Launch Baseline OPD Simulation</span>

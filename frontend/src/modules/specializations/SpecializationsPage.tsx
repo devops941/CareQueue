@@ -154,16 +154,18 @@ export default function SpecializationsPage() {
           <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
             Register your clinic's medical specialties using the Add Specialization button.
           </p>
-          <Button
-            onClick={() => {
-              resetForm()
-              setShowAdd(true)
-            }}
-            className="mt-4"
-          >
-            <Plus className="w-4 h-4 mr-1" />
-            Add Specialization
-          </Button>
+          <div className="mt-4 flex justify-center">
+            <Button
+              onClick={() => {
+                resetForm()
+                setShowAdd(true)
+              }}
+              className="inline-flex items-center gap-1.5 shadow-sm"
+            >
+              <Plus className="w-4 h-4 mr-1" />
+              <span>Add Specialization</span>
+            </Button>
+          </div>
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">

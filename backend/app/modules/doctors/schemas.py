@@ -40,9 +40,9 @@ class DoctorCreate(BaseModel):
 class DoctorOut(BaseModel):
     id: str
     clinic_id: str
-    department_id: str
-    full_name: str
-    specialization: str
+    department_id: Optional[str] = ""
+    full_name: str = "Doctor"
+    specialization: Optional[str] = "General Medicine"
     employee_id: Optional[str] = None
     qualification: Optional[str] = None
     license_number: Optional[str] = None
@@ -54,11 +54,11 @@ class DoctorOut(BaseModel):
     start_time: Optional[str] = "09:00"
     end_time: Optional[str] = "13:00"
     break_time: Optional[str] = None
-    schedule: WeeklySchedule = WeeklySchedule()
+    schedule: Optional[WeeklySchedule | dict | str] = None
     max_patients_per_slot: int = 1
     avg_consultation_minutes: float = 15.0
     is_active: bool = True
-    created_at: datetime
+    created_at: Optional[datetime] = None
     model_config = {"populate_by_name": True, "extra": "ignore"}
 
 class DoctorUpdate(BaseModel):

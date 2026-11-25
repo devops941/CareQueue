@@ -53,3 +53,18 @@ async def list_results(clinic_id: str, config_id: str = None, _=Depends(get_curr
 async def compare_scenarios(clinic_id: str, payload: dict, _=Depends(get_current_user)):
     result_ids = payload.get("result_ids", [])
     return await SimulationService().compare_scenarios(clinic_id, result_ids)
+
+@router.delete("/configs/{config_id}")
+async def delete_config(clinic_id: str, config_id: str, current_user=Depends(require_roles("super_admin","clinic_admin"))):
+    await SimulationService().delete_config(clinic_id, config_id)
+    return {"message": "Simulation configuration and associated results deleted"}
+
+@router.delete("/results/{result_id}")
+async def delete_result(clinic_id: str, result_id: str, current_user=Depends(require_roles("super_admin","clinic_admin"))):
+    await SimulationService().delete_result(clinic_id, result_id)
+    return {"message": "Simulation result deleted"}
+
+@router.delete("/results")
+async def clear_results(clinic_id: str, current_user=Depends(require_roles("super_admin","clinic_admin"))):
+    count = await SimulationService().clear_all_results(clinic_id)
+    return {"message": f"{count} simulation results deleted"}

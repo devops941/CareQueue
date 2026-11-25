@@ -330,8 +330,8 @@ export default function DoctorsPage() {
               ? 'Try adjusting your search keywords or specialty filter tab.'
               : 'Add doctors to assign patient visits and calculate consultation durations accurately.'}
           </p>
-          <div className="mt-5">
-            <Button onClick={handleOpenAddModal} className="flex items-center gap-1.5">
+          <div className="mt-5 flex justify-center">
+            <Button onClick={handleOpenAddModal} className="inline-flex items-center gap-1.5 shadow-sm">
               <Plus className="w-4 h-4" />
               <span>Register First Doctor</span>
             </Button>

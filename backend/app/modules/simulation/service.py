@@ -67,3 +67,18 @@ class SimulationService:
             winner = None
 
         return {"source": "simulation", "scenarios": scenarios, "winner": winner, "comparison": scenarios}
+
+    async def delete_config(self, clinic_id: str, config_id: str) -> bool:
+        from app.core.database import get_database
+        db = get_database()
+        await db["simulation_results"].delete_many({"clinic_id": clinic_id, "config_id": config_id})
+        return await self.config_repo.delete_one({"_id": ObjectId(config_id)}, clinic_id)
+
+    async def delete_result(self, clinic_id: str, result_id: str) -> bool:
+        return await self.result_repo.delete_one({"_id": ObjectId(result_id)}, clinic_id)
+
+    async def clear_all_results(self, clinic_id: str) -> int:
+        from app.core.database import get_database
+        db = get_database()
+        res = await db["simulation_results"].delete_many({"clinic_id": clinic_id})
+        return res.deleted_count

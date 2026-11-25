@@ -11,6 +11,12 @@ class VisitService:
 
     def _to_out(self, doc: dict) -> VisitOut:
         enriched = compute_waiting_times(doc)
+        if "_id" in enriched and "id" not in enriched:
+            enriched["id"] = str(enriched["_id"])
+        elif "id" in enriched:
+            enriched["id"] = str(enriched["id"])
+        if not enriched.get("created_at"):
+            enriched["created_at"] = enriched.get("arrival_time") or datetime.now(timezone.utc)
         return VisitOut(**enriched)
 
     async def create_visit(self, clinic_id: str, data: VisitCreate) -> VisitOut:

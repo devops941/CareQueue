@@ -1,7 +1,7 @@
 import { useState, FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from './AuthContext'
-import { Eye, EyeOff, ShieldCheck, Stethoscope, Lock, Mail } from 'lucide-react'
+import { Eye, EyeOff, Building2, Lock, Mail } from 'lucide-react'
 
 export default function LoginPage() {
   const { login } = useAuth()
@@ -29,14 +29,9 @@ export default function LoginPage() {
     }
   }
 
-  const fillCredentials = (type: 'admin' | 'doctor') => {
-    if (type === 'admin') {
-      setEmail('admin@gmail.com')
-      setPassword('Admin@123')
-    } else {
-      setEmail('doctor@clinic.in')
-      setPassword('Admin@123')
-    }
+  const fillCredentials = (type: 'clinic') => {
+    setEmail('admin@gmail.com')
+    setPassword('Admin@123')
     setError('')
   }
 
@@ -209,21 +204,12 @@ export default function LoginPage() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => fillCredentials('admin')}
-                title="Fill Super Admin Credentials"
-                className="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 text-[11px] font-bold flex items-center gap-1 border border-sky-200 transition-transform hover:scale-105 cursor-pointer"
+                onClick={() => fillCredentials('clinic')}
+                title="Fill Clinic Admin Credentials"
+                className="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 text-[11px] font-bold flex items-center gap-1.5 border border-sky-200 transition-transform hover:scale-105 cursor-pointer"
               >
-                <ShieldCheck className="w-3.5 h-3.5 text-sky-600" />
-                <span>Admin</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => fillCredentials('doctor')}
-                title="Fill Clinic Doctor Credentials"
-                className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold flex items-center gap-1 border border-emerald-200 transition-transform hover:scale-105 cursor-pointer"
-              >
-                <Stethoscope className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Doctor</span>
+                <Building2 className="w-3.5 h-3.5 text-sky-600" />
+                <span>Clinic</span>
               </button>
             </div>
           </div>

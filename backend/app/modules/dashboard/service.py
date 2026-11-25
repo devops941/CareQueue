@@ -21,19 +21,25 @@ class DashboardService:
         enriched = [compute_waiting_times(v) for v in visits]
         prior_enriched = [compute_waiting_times(v) for v in prior_visits]
 
+        total = len(enriched)
+
         queue_values = extract_metric_values(enriched, "queue_wait")
         prior_queue_values = extract_metric_values(prior_enriched, "queue_wait")
         summary = compute_summary_stats(queue_values)
         prior_summary = compute_summary_stats(prior_queue_values)
 
-        # Busiest hour
-        slots = aggregate_by_time_slot(enriched, "count", 60)
-        busiest_slot = max(slots, key=lambda s: s["count"], default=None)
+        # Busiest hour (only if visits exist)
+        if total > 0:
+            slots = aggregate_by_time_slot(enriched, "count", 60)
+            busiest_slot = max(slots, key=lambda s: s["count"], default=None)
+            busiest_hour_str = busiest_slot["time_slot"] if (busiest_slot and busiest_slot.get("count", 0) > 0) else None
+        else:
+            busiest_hour_str = None
 
         # Trend
         trend = "stable"
         change = 0
-        if summary["mean"] and prior_summary["mean"] and prior_summary["mean"] > 0:
+        if total > 0 and summary["mean"] and prior_summary["mean"] and prior_summary["mean"] > 0:
             change = (summary["mean"] - prior_summary["mean"]) / prior_summary["mean"] * 100
             trend = "worsening" if change > 10 else ("improving" if change < -10 else "stable")
 
@@ -122,10 +128,13 @@ class DashboardService:
                 "total_patients": latest_sim.get("overall", {}).get("total_patients", 0),
             }
 
-        # 5. Peak Bottleneck Window
-        heatmap = compute_heatmap_data(enriched, "count", 60)
-        bottlenecks = find_bottleneck_slots(heatmap)
-        peak_bottleneck = bottlenecks[0] if bottlenecks else None
+        # 5. Peak Bottleneck Window (only computed when visits exist)
+        if total > 0:
+            heatmap = compute_heatmap_data(enriched, "count", 60)
+            bottlenecks = find_bottleneck_slots(heatmap)
+            peak_bottleneck = bottlenecks[0] if bottlenecks else None
+        else:
+            peak_bottleneck = None
 
         # 6. Recent Patient Visits
         recent_visits = []
@@ -157,14 +166,14 @@ class DashboardService:
 
         kpis = {
             "total_visits": total,
-            "mean_queue_wait_minutes": summary.get("mean"),
-            "median_queue_wait_minutes": summary.get("median"),
-            "p90_queue_wait_minutes": summary.get("p90"),
-            "mean_service_time_minutes": compute_summary_stats(extract_metric_values(enriched, "service_time")).get("mean"),
-            "busiest_hour": busiest_slot["time_slot"] if busiest_slot else "11:00 AM",
-            "data_quality_score": quality_score,
-            "trend": trend,
-            "trend_change_pct": round(change, 1) if summary["mean"] and prior_summary["mean"] and prior_summary["mean"] > 0 else 0,
+            "mean_queue_wait_minutes": summary.get("mean") if total > 0 else None,
+            "median_queue_wait_minutes": summary.get("median") if total > 0 else None,
+            "p90_queue_wait_minutes": summary.get("p90") if total > 0 else None,
+            "mean_service_time_minutes": compute_summary_stats(extract_metric_values(enriched, "service_time")).get("mean") if total > 0 else None,
+            "busiest_hour": busiest_hour_str,
+            "data_quality_score": quality_score if total > 0 else 100,
+            "trend": trend if total > 0 else "stable",
+            "trend_change_pct": round(change, 1) if (total > 0 and summary["mean"] and prior_summary["mean"] and prior_summary["mean"] > 0) else 0,
             "active_doctors_count": len(doctors_on_duty),
             "active_departments_count": len(department_breakdown),
         }
@@ -188,6 +197,8 @@ class DashboardService:
 
     def _generate_insights(self, visits: list, kpis: dict, trend: str) -> list:
         insights = []
+        if not visits or kpis.get("total_visits", 0) == 0:
+            return []
 
         if trend == "worsening":
             insights.append({

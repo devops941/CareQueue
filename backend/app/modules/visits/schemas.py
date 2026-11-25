@@ -32,23 +32,23 @@ class VisitOut(BaseModel):
     patient_token: str
     visit_date: date
     department_id: str
-    doctor_id: Optional[str]
+    doctor_id: Optional[str] = None
     arrival_time: datetime
-    registration_time: Optional[datetime]
-    triage_time: Optional[datetime]
-    called_time: Optional[datetime]
-    service_start_time: Optional[datetime]
-    service_end_time: Optional[datetime]
-    departure_time: Optional[datetime]
-    visit_type: str
-    notes: Optional[str]
+    registration_time: Optional[datetime] = None
+    triage_time: Optional[datetime] = None
+    called_time: Optional[datetime] = None
+    service_start_time: Optional[datetime] = None
+    service_end_time: Optional[datetime] = None
+    departure_time: Optional[datetime] = None
+    visit_type: str = "walk_in"
+    notes: Optional[str] = None
     excluded: bool = False
     registration_wait_minutes: Optional[float] = None
     queue_wait_minutes: Optional[float] = None
     service_time_minutes: Optional[float] = None
     total_visit_minutes: Optional[float] = None
-    created_at: datetime
-    model_config = {"populate_by_name": True}
+    created_at: Optional[datetime] = None
+    model_config = {"populate_by_name": True, "extra": "ignore"}
 
 class VisitUpdate(BaseModel):
     registration_time: Optional[datetime] = None

@@ -38,21 +38,13 @@ export default function DashboardPage() {
   const trend = kpis.trend
   const trendPositive = trend === 'improving' ? true : trend === 'worsening' ? false : undefined
 
-  // Real or fallback chart data
+  const totalVisitsCount = kpis.total_visits ?? 0
+  const hasVisits = totalVisitsCount > 0
+
+  // Real chart data from backend
   const chartData = (data?.hourly_flow && data.hourly_flow.length > 0)
     ? data.hourly_flow
-    : [
-        { time: '08:00', arrivals: 4, wait: 12 },
-        { time: '09:00', arrivals: 11, wait: 24 },
-        { time: '10:00', arrivals: 16, wait: 38 },
-        { time: '11:00', arrivals: 14, wait: 31 },
-        { time: '12:00', arrivals: 8, wait: 19 },
-        { time: '13:00', arrivals: 5, wait: 14 },
-        { time: '14:00', arrivals: 9, wait: 18 },
-        { time: '15:00', arrivals: 12, wait: 26 },
-        { time: '16:00', arrivals: 10, wait: 21 },
-        { time: '17:00', arrivals: 6, wait: 15 },
-      ]
+    : []
 
   const departments = data?.department_breakdown || []
   const doctors = data?.doctors_on_duty || []
@@ -60,30 +52,25 @@ export default function DashboardPage() {
   const peakBottleneck = data?.peak_bottleneck
   const recentVisits = data?.recent_visits || []
 
-  // Pie chart data for visit categories
-  const pieData = (data?.visit_type_distribution && data.visit_type_distribution.some((d: any) => d.value > 0))
-    ? data.visit_type_distribution
+  // Pie chart data for visit categories - 100% dynamic from backend
+  const rawPieData = data?.visit_type_distribution || []
+  const pieData = rawPieData.length > 0
+    ? rawPieData
     : [
-        { name: 'Walk-in Consult', value: 18, color: '#0ea5e9' },
-        { name: 'Follow-up', value: 9, color: '#6366f1' },
-        { name: 'New Registration', value: 5, color: '#10b981' },
-        { name: 'Emergency', value: 3, color: '#f43f5e' },
+        { name: 'Walk-in Consult', value: 0, color: '#0ea5e9' },
+        { name: 'Follow-up', value: 0, color: '#6366f1' },
+        { name: 'New Registration', value: 0, color: '#10b981' },
+        { name: 'Emergency', value: 0, color: '#f43f5e' },
       ]
+  const hasPieData = pieData.some((d: any) => d.value > 0)
 
-  // Bar chart data for departments comparison
-  const barData = departments.length > 0
-    ? departments.map((d: any) => ({
-        name: d.name,
-        code: d.code || d.name.substring(0, 4).toUpperCase(),
-        mean_wait: d.mean_wait,
-        target_sla: d.target_sla,
-      }))
-    : [
-        { name: 'General Medicine', code: 'GEN', mean_wait: 22.4, target_sla: 15 },
-        { name: 'Cardiology', code: 'CARD', mean_wait: 18.5, target_sla: 20 },
-        { name: 'Pediatrics', code: 'PED', mean_wait: 14.2, target_sla: 15 },
-        { name: 'Orthopedics', code: 'ORTHO', mean_wait: 28.0, target_sla: 15 },
-      ]
+  // Bar chart data for departments comparison strictly from backend
+  const barData = departments.map((d: any) => ({
+    name: d.name,
+    code: d.code || d.name.substring(0, 4).toUpperCase(),
+    mean_wait: d.mean_wait || 0,
+    target_sla: d.target_sla || 15,
+  }))
 
   if (isLoading) {
     return (
@@ -156,7 +143,7 @@ export default function DashboardPage() {
         />
         <KPICard
           title="Average Queue Wait"
-          value={kpis.mean_queue_wait_minutes?.toFixed(1) ?? '—'}
+          value={kpis.mean_queue_wait_minutes != null ? kpis.mean_queue_wait_minutes.toFixed(1) : 0}
           unit="min"
           trend={trend === 'worsening' ? 'up' : trend === 'improving' ? 'down' : 'flat'}
           trendPositive={trendPositive}
@@ -167,7 +154,7 @@ export default function DashboardPage() {
         />
         <KPICard
           title="P90 Maximum Wait"
-          value={kpis.p90_queue_wait_minutes?.toFixed(1) ?? '—'}
+          value={kpis.p90_queue_wait_minutes != null ? kpis.p90_queue_wait_minutes.toFixed(1) : 0}
           unit="min"
           subtitle="90% of patients served within this time"
           source="historical"
@@ -191,30 +178,49 @@ export default function DashboardPage() {
             subtitle="Arrival frequency vs average wait times across standard operating hours"
             className="border-slate-200 shadow-sm"
           >
-            <div className="h-72 w-full pt-4">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="colorArrivals" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#0EA5E9" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#0EA5E9" stopOpacity={0} />
-                    </linearGradient>
-                    <linearGradient id="colorWait" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#F43F5E" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#F43F5E" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
-                  <XAxis dataKey="time" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={{ stroke: '#E2E8F0' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
-                  <Tooltip
-                    contentStyle={{ backgroundColor: '#0F172A', borderRadius: '12px', border: 'none', color: '#FFF', fontSize: '12px' }}
-                  />
-                  <Area type="monotone" dataKey="arrivals" name="Patient Arrivals" stroke="#0EA5E9" strokeWidth={2.5} fillOpacity={1} fill="url(#colorArrivals)" />
-                  <Area type="monotone" dataKey="wait" name="Avg Wait (min)" stroke="#F43F5E" strokeWidth={2} strokeDasharray="4 4" fillOpacity={1} fill="url(#colorWait)" />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
+            {hasVisits ? (
+              <div className="h-72 w-full pt-4">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="colorArrivals" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#0EA5E9" stopOpacity={0.3} />
+                        <stop offset="95%" stopColor="#0EA5E9" stopOpacity={0} />
+                      </linearGradient>
+                      <linearGradient id="colorWait" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#F43F5E" stopOpacity={0.3} />
+                        <stop offset="95%" stopColor="#F43F5E" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
+                    <XAxis dataKey="time" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={{ stroke: '#E2E8F0' }} />
+                    <YAxis tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                    <Tooltip
+                      contentStyle={{ backgroundColor: '#0F172A', borderRadius: '12px', border: 'none', color: '#FFF', fontSize: '12px' }}
+                    />
+                    <Area type="monotone" dataKey="arrivals" name="Patient Arrivals" stroke="#0EA5E9" strokeWidth={2.5} fillOpacity={1} fill="url(#colorArrivals)" />
+                    <Area type="monotone" dataKey="wait" name="Avg Wait (min)" stroke="#F43F5E" strokeWidth={2} strokeDasharray="4 4" fillOpacity={1} fill="url(#colorWait)" />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <div className="h-72 w-full flex flex-col items-center justify-center text-center p-6 border border-dashed border-slate-200 rounded-xl my-4">
+                <Activity className="w-10 h-10 text-slate-300 mb-2" />
+                <p className="text-sm font-bold text-slate-800">No Patient Arrivals in Operating Hours</p>
+                <p className="text-xs text-slate-400 mt-1 max-w-sm">
+                  Hourly patient arrivals and average waiting time will be plotted dynamically once outpatient records are ingested.
+                </p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => navigate('/data/import')}
+                  className="mt-4 border-slate-200"
+                >
+                  <UploadCloud className="w-3.5 h-3.5 text-sky-500 mr-1.5" />
+                  <span>Import Clinic Dataset</span>
+                </Button>
+              </div>
+            )}
             <div className="flex items-center justify-center gap-6 pt-3 border-t border-slate-100 text-xs font-semibold text-slate-500">
               <div className="flex items-center gap-2">
                 <span className="w-3 h-3 rounded-full bg-sky-500" />
@@ -235,33 +241,46 @@ export default function DashboardPage() {
             subtitle="Triage & Visit Type Breakdown"
             className="border-slate-200 shadow-sm"
           >
-            <div className="h-52 w-full relative flex items-center justify-center">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={pieData}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={50}
-                    outerRadius={75}
-                    paddingAngle={3}
-                  >
-                    {pieData.map((entry: any, index: number) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={{ backgroundColor: '#0F172A', borderRadius: '12px', border: 'none', color: '#FFF', fontSize: '12px' }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                <span className="text-xl font-extrabold text-slate-900">{kpis.total_visits || 35}</span>
-                <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Patients</span>
+            {hasPieData ? (
+              <div className="h-52 w-full relative flex items-center justify-center">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={pieData}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={50}
+                      outerRadius={75}
+                      paddingAngle={3}
+                    >
+                      {pieData.map((entry: any, index: number) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={{ backgroundColor: '#0F172A', borderRadius: '12px', border: 'none', color: '#FFF', fontSize: '12px' }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                  <span className="text-xl font-extrabold text-slate-900">{totalVisitsCount}</span>
+                  <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Patients</span>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="h-52 w-full flex flex-col items-center justify-center text-center p-3">
+                <div className="w-16 h-16 rounded-full border-4 border-dashed border-slate-200 flex flex-col items-center justify-center mb-2">
+                  <span className="text-lg font-extrabold text-slate-700">0</span>
+                  <span className="text-[8px] uppercase font-bold text-slate-400">Pts</span>
+                </div>
+                <p className="text-xs font-bold text-slate-800">No Patient Visits Recorded</p>
+                <p className="text-[11px] text-slate-400 mt-0.5 max-w-[200px]">
+                  Upload a dataset or record arrivals to inspect dynamic triage breakdown.
+                </p>
+              </div>
+            )}
 
             {/* Custom Pie Chart Legend */}
             <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-[11px]">
@@ -291,20 +310,30 @@ export default function DashboardPage() {
             }
             className="border-slate-200 shadow-sm"
           >
-            <div className="h-64 w-full pt-2">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={barData} margin={{ top: 10, right: 15, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
-                  <XAxis dataKey="code" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={{ stroke: '#E2E8F0' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} unit="m" />
-                  <Tooltip
-                    contentStyle={{ backgroundColor: '#0F172A', borderRadius: '12px', border: 'none', color: '#FFF', fontSize: '12px' }}
-                  />
-                  <Bar dataKey="mean_wait" name="Actual Avg Queue Wait" fill="#0284c7" radius={[6, 6, 0, 0]} />
-                  <Bar dataKey="target_sla" name="Target Consult SLA" fill="#6366f1" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            {hasVisits && barData.length > 0 ? (
+              <div className="h-64 w-full pt-2">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={barData} margin={{ top: 10, right: 15, left: -20, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
+                    <XAxis dataKey="code" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={{ stroke: '#E2E8F0' }} />
+                    <YAxis tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} unit="m" />
+                    <Tooltip
+                      contentStyle={{ backgroundColor: '#0F172A', borderRadius: '12px', border: 'none', color: '#FFF', fontSize: '12px' }}
+                    />
+                    <Bar dataKey="mean_wait" name="Actual Avg Queue Wait" fill="#0284c7" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="target_sla" name="Target Consult SLA" fill="#6366f1" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <div className="h-64 w-full flex flex-col items-center justify-center text-center p-6 border border-dashed border-slate-200 rounded-xl my-2">
+                <Layers className="w-10 h-10 text-slate-300 mb-2" />
+                <p className="text-sm font-bold text-slate-800">No Departmental Visit Data</p>
+                <p className="text-xs text-slate-400 mt-1 max-w-sm">
+                  Departmental queue waiting times and SLA comparisons will be calculated dynamically once patient visits are registered.
+                </p>
+              </div>
+            )}
             <div className="flex items-center justify-center gap-6 pt-3 border-t border-slate-100 text-xs font-semibold text-slate-500">
               <div className="flex items-center gap-2">
                 <span className="w-3 h-3 rounded-md bg-sky-600" />
@@ -324,23 +353,46 @@ export default function DashboardPage() {
           <Card
             title="Congestion Peak Window"
             subtitle="From 24h Time-Slot Analysis"
-            headerAction={<Badge variant="danger" className="text-[10px]">High Pressure</Badge>}
+            headerAction={
+              <Badge variant={peakBottleneck ? "danger" : "neutral"} className="text-[10px]">
+                {peakBottleneck ? "High Pressure" : (hasVisits ? "Normal Flow" : "No Data")}
+              </Badge>
+            }
             className="border-slate-200 shadow-sm"
           >
-            <div className="p-3 bg-gradient-to-r from-rose-50 to-amber-50 rounded-xl border border-rose-100 flex items-center justify-between">
-              <div>
-                <span className="text-[10px] font-bold text-rose-700 uppercase tracking-wider block">Peak Surge Detected</span>
-                <span className="text-base font-extrabold text-slate-900 mt-0.5 block">
-                  {peakBottleneck ? `${peakBottleneck.y}s at ${peakBottleneck.x}` : (kpis.busiest_hour || 'Wednesdays at 11:00')}
-                </span>
-                <p className="text-[11px] text-slate-600 mt-0.5">
-                  Surge index: <strong>{peakBottleneck?.value ?? '2.0'}</strong> arrivals. Consider float nurse allocation during this hour.
-                </p>
+            {peakBottleneck ? (
+              <div className="p-3 bg-gradient-to-r from-rose-50 to-amber-50 rounded-xl border border-rose-100 flex items-center justify-between">
+                <div>
+                  <span className="text-[10px] font-bold text-rose-700 uppercase tracking-wider block">Peak Surge Detected</span>
+                  <span className="text-base font-extrabold text-slate-900 mt-0.5 block">
+                    {peakBottleneck.y}s at {peakBottleneck.x}
+                  </span>
+                  <p className="text-[11px] text-slate-600 mt-0.5">
+                    Surge index: <strong>{peakBottleneck.value}</strong> arrivals. Consider float nurse allocation during this hour.
+                  </p>
+                </div>
+                <div className="w-9 h-9 rounded-xl bg-rose-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+                  <Flame className="w-5 h-5 animate-pulse" />
+                </div>
               </div>
-              <div className="w-9 h-9 rounded-xl bg-rose-500 text-white flex items-center justify-center shrink-0 shadow-sm">
-                <Flame className="w-5 h-5 animate-pulse" />
+            ) : (
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between">
+                <div>
+                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Flow Status</span>
+                  <span className="text-sm font-bold text-slate-800 mt-0.5 block">
+                    {hasVisits ? 'No Congestion Surge Detected' : 'No Visits Recorded'}
+                  </span>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {hasVisits
+                      ? 'Outpatient arrivals are well-balanced within department service capacity.'
+                      : 'Ingest outpatient dataset to analyze 24h weekly bottleneck matrix.'}
+                  </p>
+                </div>
+                <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center shrink-0">
+                  <Clock className="w-5 h-5" />
+                </div>
               </div>
-            </div>
+            )}
             <Link
               to="/analytics/time-slot"
               className="mt-3 flex items-center justify-between text-xs font-bold text-sky-600 hover:text-sky-700 pt-2 border-t border-slate-100 group"
