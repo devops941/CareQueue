@@ -9,7 +9,8 @@ const LoginPage = lazy(() => import('@/modules/auth/LoginPage'))
 const DashboardPage = lazy(() => import('@/modules/overview/DashboardPage'))
 const HistoricalAnalyticsPage = lazy(() => import('@/modules/analytics/HistoricalAnalyticsPage'))
 const TimeSlotPage = lazy(() => import('@/modules/analytics/TimeSlotPage'))
-const SimulationPage = lazy(() => import('@/modules/simulation/SimulationPage'))
+// const SimulationPage = lazy(() => import('@/modules/simulation/SimulationPage'))
+const AppointmentPlannerPage = lazy(() => import('@/modules/planner/AppointmentPlannerPage'))
 const ImportPage = lazy(() => import('@/modules/data-import/ImportPage'))
 const VisitsPage = lazy(() => import('@/modules/visits/VisitsPage'))
 const DataQualityPage = lazy(() => import('@/modules/data-quality/DataQualityPage'))
@@ -33,7 +34,8 @@ export default function App() {
                 <Route path="/dashboard" element={<DashboardPage />} />
                 <Route path="/analytics/historical" element={<HistoricalAnalyticsPage />} />
                 <Route path="/analytics/time-slot" element={<TimeSlotPage />} />
-                <Route path="/simulation" element={<SimulationPage />} />
+                {/* <Route path="/simulation" element={<SimulationPage />} /> */}
+                <Route path="/planner" element={<AppointmentPlannerPage />} />
                 <Route path="/data/import" element={<ImportPage />} />
                 <Route path="/data/visits" element={<VisitsPage />} />
                 <Route path="/data/quality" element={<DataQualityPage />} />

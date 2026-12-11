@@ -402,7 +402,7 @@ export default function DashboardPage() {
             </Link>
           </Card>
 
-          {/* SimPy Stochastic Engine Preview */}
+          {/* SimPy Stochastic Engine Preview (Commented out)
           <Card
             title="SimPy Predictive Queue Model"
             subtitle="Monte Carlo Discrete-Event Simulation"
@@ -437,6 +437,7 @@ export default function DashboardPage() {
               <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
             </Link>
           </Card>
+          */}
         </div>
       </div>
 
@@ -515,6 +516,7 @@ export default function DashboardPage() {
                 <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
               </Button>
 
+              {/* SimPy Scenario Builder (Commented out)
               <Button
                 variant="secondary"
                 className="w-full justify-between text-xs h-9 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/30"
@@ -526,6 +528,7 @@ export default function DashboardPage() {
                 </div>
                 <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
               </Button>
+              */}
 
               <Button
                 variant="secondary"

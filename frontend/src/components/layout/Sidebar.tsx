@@ -1,7 +1,7 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import { cn } from '@/utils/cn'
 import {
-  LayoutDashboard, BarChart2, Clock, FlaskConical,
+  LayoutDashboard, BarChart2, Clock, FlaskConical, CalendarClock,
   Upload, Users, Settings, ShieldCheck, FileText, LogOut, Stethoscope, Layers,
   CheckCircle2
 } from 'lucide-react'
@@ -25,25 +25,27 @@ const navSections: NavSection[] = [
     ],
   },
   {
-    label: 'Analytics & Flow',
+    label: 'Patient Data',
+    items: [
+      { to: '/data/import', icon: Upload, label: 'Import Dataset' },
+      { to: '/data/quality', icon: CheckCircle2, label: 'Data Quality' },
+      { to: '/data/visits', icon: Users, label: 'Visit Records' },
+    ],
+  },
+  {
+    label: 'Analytics & Planning',
     items: [
       { to: '/analytics/historical', icon: BarChart2, label: 'Historical' },
       { to: '/analytics/time-slot', icon: Clock, label: 'Time-Slot Heatmap' },
-      { to: '/simulation', icon: FlaskConical, label: 'Queue Simulation' },
+      // { to: '/simulation', icon: FlaskConical, label: 'Queue Simulation' },
+      { to: '/planner', icon: CalendarClock, label: 'Arrival & Slot Advisor' },
     ],
   },
   {
-    label: 'Patient Data',
-    items: [
-      { to: '/data/visits', icon: Users, label: 'Visit Records' },
-      { to: '/data/import', icon: Upload, label: 'Import Dataset' },
-      { to: '/data/quality', icon: CheckCircle2, label: 'Data Quality' },
-    ],
-  },
-  {
-    label: 'Reports & Exports',
+    label: 'Reports & Governance',
     items: [
       { to: '/reports', icon: FileText, label: 'Reports & Exports' },
+      { to: '/settings/audit', icon: ShieldCheck, label: 'Audit Logs' },
     ],
   },
   {
@@ -52,7 +54,6 @@ const navSections: NavSection[] = [
       { to: '/settings/clinic', icon: Settings, label: 'Clinic Config' },
       { to: '/settings/specializations', icon: Layers, label: 'Specializations' },
       { to: '/settings/doctors', icon: Stethoscope, label: 'Doctors Roster' },
-      { to: '/settings/audit', icon: ShieldCheck, label: 'Audit Logs' },
     ],
   },
 ]

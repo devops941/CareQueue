@@ -63,6 +63,10 @@ app.include_router(analytics_router)
 from app.modules.simulation.router import router as simulation_router
 app.include_router(simulation_router)
 
+# Appointment & Arrival Planner
+from app.modules.planner.router import router as planner_router
+app.include_router(planner_router)
+
 # Dashboard
 from app.modules.dashboard.router import router as dashboard_router
 app.include_router(dashboard_router)

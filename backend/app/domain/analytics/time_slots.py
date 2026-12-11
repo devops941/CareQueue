@@ -1,29 +1,47 @@
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 from app.domain.analytics.waiting_times import compute_summary_stats, extract_metric_values
 
-def get_time_slot(dt, slot_minutes: int = 60) -> str:
+
+def _to_local_dt(dt, tz_name: str = "Asia/Kolkata"):
+    if not dt:
+        return None
     if isinstance(dt, str):
-        try: dt = datetime.fromisoformat(dt)
-        except: return "00:00"
-    if dt:
-        total_minutes = dt.hour * 60 + dt.minute
+        try:
+            dt = datetime.fromisoformat(dt.replace("Z", "+00:00"))
+        except Exception:
+            return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    try:
+        return dt.astimezone(ZoneInfo(tz_name))
+    except Exception:
+        return dt
+
+
+def get_time_slot(dt, slot_minutes: int = 60, tz_name: str = "Asia/Kolkata") -> str:
+    local_dt = _to_local_dt(dt, tz_name)
+    if local_dt:
+        total_minutes = local_dt.hour * 60 + local_dt.minute
         slot_start = (total_minutes // slot_minutes) * slot_minutes
         h, m = divmod(slot_start, 60)
         return f"{h:02d}:{m:02d}"
     return "00:00"
 
-def bucket_into_slots(visits: list, slot_minutes: int = 60) -> list:
+
+def bucket_into_slots(visits: list, slot_minutes: int = 60, tz_name: str = "Asia/Kolkata") -> list:
     result = []
     for v in visits:
         dt = v.get("arrival_time")
-        result.append({**v, "time_slot": get_time_slot(dt, slot_minutes)})
+        result.append({**v, "time_slot": get_time_slot(dt, slot_minutes, tz_name)})
     return result
 
-def aggregate_by_time_slot(visits: list, metric: str, slot_minutes: int = 60) -> list:
+
+def aggregate_by_time_slot(visits: list, metric: str, slot_minutes: int = 60, tz_name: str = "Asia/Kolkata") -> list:
     groups = defaultdict(list)
     for v in visits:
-        slot = get_time_slot(v.get("arrival_time"), slot_minutes)
+        slot = get_time_slot(v.get("arrival_time"), slot_minutes, tz_name)
         groups[slot].append(v)
     result = []
     for slot in sorted(groups.keys()):
@@ -35,18 +53,19 @@ def aggregate_by_time_slot(visits: list, metric: str, slot_minutes: int = 60) ->
             result.append({"time_slot": slot, "stats": compute_summary_stats(values), "count": len(group_visits)})
     return result
 
-def compute_heatmap_data(visits: list, metric: str = "count", slot_minutes: int = 60) -> list:
-    DAY_NAMES = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"]
+
+def compute_heatmap_data(visits: list, metric: str = "count", slot_minutes: int = 60, tz_name: str = "Asia/Kolkata") -> list:
+    DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
     groups = defaultdict(list)
     for v in visits:
         try:
-            dt = v.get("arrival_time")
-            if isinstance(dt, str): dt = datetime.fromisoformat(dt)
-            if dt:
-                slot = get_time_slot(dt, slot_minutes)
-                day = DAY_NAMES[dt.weekday()]
+            local_dt = _to_local_dt(v.get("arrival_time"), tz_name)
+            if local_dt:
+                slot = get_time_slot(local_dt, slot_minutes, tz_name)
+                day = DAY_NAMES[local_dt.weekday()]
                 groups[(slot, day)].append(v)
-        except: pass
+        except Exception:
+            pass
     result = []
     for (slot, day), group_visits in groups.items():
         if metric == "count":

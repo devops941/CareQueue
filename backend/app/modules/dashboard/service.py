@@ -3,7 +3,7 @@ from collections import defaultdict
 from app.modules.visits.repository import VisitRepository
 from app.domain.waiting_times import compute_waiting_times
 from app.domain.analytics.waiting_times import compute_summary_stats, extract_metric_values
-from app.domain.analytics.time_slots import aggregate_by_time_slot, compute_heatmap_data, find_bottleneck_slots
+from app.domain.analytics.time_slots import aggregate_by_time_slot, compute_heatmap_data, find_bottleneck_slots, _to_local_dt
 from app.core.database import get_database
 
 class DashboardService:
@@ -50,15 +50,12 @@ class DashboardService:
 
         db = get_database()
 
-        # 1. Real Hourly Flow Data (08:00 to 18:00)
+        # 1. Real Hourly Flow Data (08:00 to 18:00 in local clinic timezone)
         hourly_buckets = defaultdict(lambda: {"arrivals": 0, "waits": []})
         for v in enriched:
-            arr = v.get("arrival_time")
-            if arr:
-                if isinstance(arr, str):
-                    try: arr = datetime.fromisoformat(arr)
-                    except: continue
-                slot_hour = f"{arr.hour:02d}:00"
+            local_arr = _to_local_dt(v.get("arrival_time"))
+            if local_arr:
+                slot_hour = f"{local_arr.hour:02d}:00"
                 hourly_buckets[slot_hour]["arrivals"] += 1
                 if v.get("queue_wait_minutes") is not None:
                     hourly_buckets[slot_hour]["waits"].append(v["queue_wait_minutes"])

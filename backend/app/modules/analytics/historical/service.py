@@ -1,4 +1,6 @@
 from datetime import datetime, timezone
+from bson import ObjectId
+from app.core.database import get_database
 from app.modules.analytics.historical.schemas import AnalyticsQuery, HeatmapQuery
 from app.modules.visits.repository import VisitRepository
 from app.domain.waiting_times import compute_waiting_times
@@ -9,6 +11,16 @@ from app.domain.analytics.time_slots import aggregate_by_time_slot, compute_heat
 class HistoricalAnalyticsService:
     def __init__(self):
         self.repo = VisitRepository()
+
+    async def _get_clinic_tz(self, clinic_id: str) -> str:
+        try:
+            db = get_database()
+            clinic = await db["clinics"].find_one({"_id": ObjectId(clinic_id)}, {"timezone": 1})
+            if clinic and clinic.get("timezone"):
+                return clinic["timezone"]
+        except Exception:
+            pass
+        return "Asia/Kolkata"
 
     async def _load_visits(self, clinic_id: str, query: AnalyticsQuery) -> list:
         start = datetime.combine(query.start_date, datetime.min.time()).replace(tzinfo=timezone.utc)
@@ -21,6 +33,7 @@ class HistoricalAnalyticsService:
 
     async def compute_analytics(self, clinic_id: str, query: AnalyticsQuery) -> dict:
         visits = await self._load_visits(clinic_id, query)
+        tz_name = await self._get_clinic_tz(clinic_id)
         overall_values = extract_metric_values(visits, query.metric)
 
         agg_fn = {
@@ -28,7 +41,7 @@ class HistoricalAnalyticsService:
             "doctor": aggregate_by_doctor,
             "day_of_week": aggregate_by_day_of_week,
             "visit_type": aggregate_by_visit_type,
-            "time_slot": lambda v, m: aggregate_by_time_slot(v, m, query.slot_minutes),
+            "time_slot": lambda v, m: aggregate_by_time_slot(v, m, query.slot_minutes, tz_name),
         }[query.group_by]
 
         return {
@@ -45,6 +58,7 @@ class HistoricalAnalyticsService:
         from app.modules.analytics.historical.schemas import AnalyticsQuery
         visits_query = AnalyticsQuery(start_date=query.start_date, end_date=query.end_date)
         visits = await self._load_visits(clinic_id, visits_query)
-        heatmap = compute_heatmap_data(visits, query.metric, query.slot_minutes)
+        tz_name = await self._get_clinic_tz(clinic_id)
+        heatmap = compute_heatmap_data(visits, query.metric, query.slot_minutes, tz_name)
         bottlenecks = find_bottleneck_slots(heatmap)
         return {"source": "historical", "data": heatmap, "bottlenecks": bottlenecks[:10]}

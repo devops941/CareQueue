@@ -37,6 +37,7 @@ async def clear_database():
         "clinic_settings",
         "doctors",
         "departments",
+        "appointment_plans",
     ]
 
     print("\n--- Clearing Operational Data Collections ---")
